@@ -203,6 +203,15 @@ dialog::backdrop{background:#16161d66;backdrop-filter:blur(3px)}.form-dialog{wid
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:380px){.nav-item{flex-direction:column;gap:4px;padding:8px 4px;font-size:13px;min-width:0}.navigation{gap:2px}.map-toolbar-actions{gap:8px}.map-toolbar-actions .button{flex:1}}
 .more-reports{width:100%}
+.mobile-jumps{display:none}
+#active-filters{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%}
+.filter-chip,.jump-link{border:1px solid var(--control-line);background:var(--paper);color:var(--ink);border-radius:var(--radius);min-height:44px;padding:8px 14px;font:inherit}
+.filter-chip{display:inline-flex;align-items:center;gap:12px;background:var(--blue-soft)}
+.filter-chip span{font-size:1.2em}.filter-chip:hover,.jump-link:hover{border-color:var(--blue)}
+@media(max-width:720px){
+  .mobile-jumps{display:flex;justify-content:flex-end}
+  .map-workspace .report-list{max-height:none;overflow:visible}
+}
 .dataset-strip p,.field-help,.panel-subtitle,.registry-address,.report-location,
 .method-copy p,.new-form-fields>label,.detail-form label,.dialog-description{font-size:1rem;line-height:1.55}
 .report-bottom,.priority-label,.reference,.problem-summary,.map-legend,

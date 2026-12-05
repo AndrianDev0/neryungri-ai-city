@@ -21,7 +21,10 @@ $$('[data-icon]').forEach(el => {el.innerHTML = icon(el.dataset.icon);});
 const state = {dataset:'demo', view:'map', reports:[], meta:null, selected:null, markers:new Map(), loading:true, failed:false, sort:'priority', request:0, analyticsRequest:0};
 let cityMap, pickMap, pickMarker, toastTimer, detailReturnTarget, mapLoading=false;
 let analysisRevision=0;
-let listLimit=30;
+function firstPageSize() {
+  return window.matchMedia?.('(max-width: 720px)').matches ? 5 : 30;
+}
+let listLimit=firstPageSize();
 const shortDateFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'Asia/Yakutsk'});
 function deferMap() {
   return typeof window.matchMedia==='function' && (window.matchMedia('(max-width: 720px)').matches || window.navigator?.connection?.saveData || window.navigator?.deviceMemory<=2);
@@ -73,8 +76,18 @@ function lockDialog(dialog) {
   };
 }
 function updateFilterCount() {
-  const count=['#category-filter','#priority-filter','#status-filter'].filter(s=>$(s).value).length;
+  const active=['#category-filter','#priority-filter','#status-filter'].filter(s=>$(s).value);
+  const count=active.length;
   $('#filter-toggle').textContent=count?`Фильтры · ${count}`:'Фильтры';
+  $('#reset-filters').disabled=!count&&!$('#search').value.trim();
+  const summary=$('#active-filters');
+  if(summary){
+    summary.hidden=!count;
+    summary.innerHTML=active.map(selector=>{
+      const label=$(selector).selectedOptions[0].textContent;
+      return `<button type="button" class="filter-chip" data-remove-filter="${selector}" aria-label="Убрать фильтр: ${escapeHtml(label)}">${escapeHtml(label)} <span aria-hidden="true">×</span></button>`;
+    }).join('');
+  }
 }
 function dateShort(value) {return shortDateFormat.format(new Date(value));}
 function dateFull(value) {return new Date(value).toLocaleString('ru-RU', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yakutsk'});}
@@ -142,7 +155,7 @@ function renderReports() {
   $('#visible-count').textContent=reports.length; $('#registry-count').textContent=reports.length;
   if(state.loading) {$('#report-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; $('#registry-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; return;}
   if(state.failed) {$('#report-list').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» вверху страницы.</p></div>'; $('#registry-list').innerHTML=$('#report-list').innerHTML; return;}
-  const more=reports.length>listLimit?'<button class="text-button more-reports" data-action="more-reports">Показать ещё '+Math.min(30,reports.length-listLimit)+'</button>':'';
+  const more=reports.length>listLimit?'<button class="text-button more-reports" data-action="more-reports">Показать ещё '+Math.min(firstPageSize(),reports.length-listLimit)+'</button>':'';
   if(state.view==='map') $('#report-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="report-row${state.selected===r.id?' selected':''}" data-report="${r.id}" aria-label="Открыть ${escapeHtml(r.reference)}: ${escapeHtml(r.category_label)}"><div class="report-meta"><span class="reference">${r.reference}</span>${priorityHtml(r)}</div><h3>${escapeHtml(r.category_label)}</h3><p class="report-excerpt">${escapeHtml(r.text)}</p><div class="report-location">${icon('pin')}<span>${escapeHtml(r.address || 'Место не указано')}${r.lat===null && r.address?' · без точки':''}</span></div><div class="report-bottom"><span class="status-label ${r.status}">${r.status_label}</span><span>${dateShort(r.created_at)}</span></div></button>`).join('')+more : emptyHtml();
   if(state.view==='registry') $('#registry-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="registry-item" data-report="${r.id}" aria-label="Открыть ${r.reference}: ${escapeHtml(r.category_label)}"><span class="reference">${r.reference}</span><div><strong>${escapeHtml(r.category_label)}</strong><p>${escapeHtml(r.text)}</p></div><span class="registry-address">${escapeHtml(r.address || 'Место не указано')}<br>${dateShort(r.created_at)}</span>${priorityHtml(r)}<span class="status-label ${r.status}">${r.status_label}</span></button>`).join('')+more : emptyHtml();
   if(cityMap && state.view==='map') {
@@ -169,7 +182,7 @@ function renderReports() {
   }
 }
 async function loadReports() {
-  listLimit=30;
+  listLimit=firstPageSize();
   const request=++state.request;
   state.analyticsRequest++;
   state.loading=true; state.failed=false; state.reports=[];
@@ -231,8 +244,9 @@ function fitMap() {
 
 function restoreDetailFocus() {
   if(!detailReturnTarget)return;
-  const {id,view,marker}=detailReturnTarget;
-  const target = marker ? state.markers.get(id)?.element : $(`#${view==='registry'?'registry-list':'report-list'} [data-report="${id}"]`);
+  const {id,view,marker,opener}=detailReturnTarget;
+  const pane={registry:'registry-list',map:'report-list',analytics:'analytics-content'}[view];
+  const target = opener?.isConnected ? opener : marker ? state.markers.get(id)?.element : $(`#${pane} [data-report="${id}"]`);
   (target || $(`[data-view="${state.view}"]`))?.focus({preventScroll:true});
 }
 
@@ -261,7 +275,7 @@ async function openDetail(id, opener = document.activeElement, discard = false) 
   if($('#report-dialog').dataset.saving)return;
   if($('#report-dialog').open&&!discard)rememberDetail();
   const r=state.reports.find(x=>x.id===id);if(!r)return;
-  if(!$('#report-dialog').open)detailReturnTarget={id,view:state.view,marker:opener?.classList.contains('map-marker')};
+  if(!$('#report-dialog').open)detailReturnTarget={id,view:state.view,opener,marker:opener?.classList.contains('map-marker')};
   state.selected=id;
   $$('.report-row').forEach(row=>row.classList.toggle('selected',Number(row.dataset.report)===id));
   for(const [reportId,marker] of state.markers)marker.element.querySelector('.marker-disc')?.classList.toggle('selected',reportId===id);
@@ -378,11 +392,25 @@ async function loadAnalytics() {
 
 function openImport(){ if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}if($('#import-dialog').dataset.saving)return;$('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
 document.addEventListener('click',event=>{
+  const remove=event.target.closest('[data-remove-filter]');
+  if(remove){
+    const select=$(remove.dataset.removeFilter);
+    select.value='';listLimit=firstPageSize();renderReports();
+    ($('#active-filters button')||($('#filter-toggle').offsetWidth?$('#filter-toggle'):select)).focus();
+    return;
+  }
+  const jump=event.target.closest('[data-jump]');
+  if(jump){
+    const target=jump.dataset.jump==='reports'?$('.report-panel .panel-heading h2'):$('#search');
+    target.tabIndex=target.tagName==='INPUT'?0:-1;
+    target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
+    return;
+  }
   if(event.target.closest('[data-action="load-map"]'))initMap(true);
   if(event.target.closest('[data-action="load-picker"]'))loadPicker();
   if(event.target.closest('[data-action="more-reports"]')){
     const previous=listLimit;
-    listLimit+=30;
+    listLimit+=firstPageSize();
     renderReports();
     const container=state.view==='registry'?'#registry-list':'#report-list';
     $(container).querySelectorAll('[data-report]')[previous]?.focus({preventScroll:true});
@@ -399,8 +427,8 @@ document.addEventListener('click',event=>{
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
 $$('[data-dataset]').forEach(b=>b.addEventListener('click',()=>switchDataset(b.dataset.dataset)));
 let searchTimer;
-$('#search').addEventListener('input',()=>{clearTimeout(searchTimer);listLimit=30;searchTimer=setTimeout(renderReports,120);});
-['#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).addEventListener('input',()=>{listLimit=30;renderReports();}));
+$('#search').addEventListener('input',()=>{clearTimeout(searchTimer);listLimit=firstPageSize();searchTimer=setTimeout(renderReports,120);});
+['#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).addEventListener('input',()=>{listLimit=firstPageSize();renderReports();}));
 $('#sort').addEventListener('change',()=>{state.sort=$('#sort').value;renderReports();});
 $('#map-mode').addEventListener('change',()=>{renderReports();showToast($('#map-mode').value==='problems'?'Если о проблеме написали несколько раз, на карте останется одна точка.':'На карте показаны отдельные обращения');});
 $('#reset-filters').addEventListener('click',()=>resetFilters());$('#fit-map').addEventListener('click',fitMap);

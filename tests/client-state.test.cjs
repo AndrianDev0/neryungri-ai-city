@@ -38,6 +38,19 @@ function deferredApi(h) {
 
 const analysis = {category:'lighting',category_label:'Освещение',priority:'normal',reasons:[],review_required:false};
 
+test('active filters stay named when collapsed and clear-all tracks the search', () => {
+  const h=harness(), field=h.node('#category-filter');
+  field.value='lighting';field.selectedOptions=[{textContent:'Освещение'}];
+  h.run('updateFilterCount()');
+  assert.match(h.node('#active-filters').innerHTML,/Убрать фильтр: Освещение/);
+  field.value='';h.node('#search').value='фонарь';
+  h.run('updateFilterCount()');
+  assert.equal(h.node('#active-filters').hidden,true);
+  assert.equal(h.node('#reset-filters').disabled,false);
+  h.run('resetFilters(false)');
+  assert.equal(h.node('#reset-filters').disabled,true);
+});
+
 test('500 reports render in batches while filtering searches all records', () => {
   const h=harness();
   h.run(`state.loading=false;state.reports=Array.from({length:500},(_,id)=>({

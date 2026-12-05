@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     gesture.lastY = touch.clientY;
     if (!event.cancelable || Math.abs(touch.clientY - gesture.y) <= Math.abs(touch.clientX - gesture.x)) return;
     const bottom = Math.max(0, list.scrollHeight - list.clientHeight);
+    if (!bottom) return;
     const atEdge = delta < 0 ? list.scrollTop <= 1 : list.scrollTop >= bottom - 1;
     const page = document.scrollingElement;
     if (!atEdge || !page || !delta) return;
