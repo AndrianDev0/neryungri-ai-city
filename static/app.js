@@ -28,7 +28,10 @@ async function api(path, options = {}) {
   let response;
   try { response = await cityFetch(path, options); }
   catch {
-    const error = new Error('Не удалось загрузить данные с сервера. Попробуйте ещё раз.');
+    const editing=options.method && !['GET','HEAD'].includes(options.method.toUpperCase());
+    const error = new Error(editing && path!=='/api/analyze'
+      ? 'Сервер не подтвердил сохранение. Проверьте список обращений перед повторной отправкой.'
+      : 'Сервер не ответил. Проверьте подключение и попробуйте ещё раз.');
     error.networkFailure = true;
     throw error;
   }
@@ -48,7 +51,26 @@ function showToast(message) {
   toastTimer = setTimeout(() => {$('#toast').hidden = true;}, 4500);
 }
 function setError(target, message) {const node = $(target); node.textContent = message; node.hidden = !message;}
-function busy(button, active, text) {button.disabled = active; if(active) {button.dataset.original = button.innerHTML; button.textContent = text;} else if(button.dataset.original) button.innerHTML = button.dataset.original;}
+function busy(button, active, text) {
+  button.disabled=active||Boolean(button.closest?.('dialog')?.dataset.saving);
+  if(active){button.dataset.busy='true';button.dataset.original=button.innerHTML;button.textContent=text;}
+  else{delete button.dataset.busy;if(button.dataset.original)button.innerHTML=button.dataset.original;}
+}
+function lockDialog(dialog) {
+  if(dialog.dataset.saving)return null;
+  const controls=[...dialog.querySelectorAll('input,select,textarea,button')];
+  const disabled=controls.map(control=>control.disabled&&!control.dataset.busy);
+  dialog.dataset.saving='true';dialog.setAttribute('aria-busy','true');
+  controls.forEach(control=>{control.disabled=true;});
+  return ()=>{
+    controls.forEach((control,index)=>{if(control.isConnected)control.disabled=disabled[index]||Boolean(control.dataset.busy);});
+    delete dialog.dataset.saving;dialog.removeAttribute('aria-busy');
+  };
+}
+function updateFilterCount() {
+  const count=['#category-filter','#priority-filter','#status-filter'].filter(s=>$(s).value).length;
+  $('#filter-toggle').textContent=count?`Фильтры · ${count}`:'Фильтры';
+}
 function dateShort(value) {return new Date(value).toLocaleDateString('ru-RU', {day:'numeric', month:'short', timeZone:'Asia/Yakutsk'});}
 function dateFull(value) {return new Date(value).toLocaleString('ru-RU', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yakutsk'});}
 function priorityHtml(report) {return `<span class="priority-label ${report.priority}">${escapeHtml(report.priority_label)}</span>`;}
@@ -101,6 +123,7 @@ function renderSummary() {
   $('#problem-summary').textContent=`Проблем: ${problems.length} · Дублей: ${r.length-problems.length} · Повторов после ремонта: ${problems.filter(x=>x.recurrence_of).length}`;
 }
 function renderReports() {
+  updateFilterCount();
   const reports=visibleReports();
   const mapped=mapReports(reports);
   $('#map-point-count').textContent=`Точек: ${mapped.filter(r=>r.lat!==null).length}`;
@@ -170,7 +193,7 @@ function switchView(view) {
   if(view==='map'&&!cityMap)initMap();
   if(view==='analytics')loadAnalytics();
 }
-function resetFilters(render=true) {['#search','#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).value='');if(render)renderReports();}
+function resetFilters(render=true) {['#search','#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).value='');updateFilterCount();if(render)renderReports();}
 function fitMap() {
   if(!cityMap)return;
   const points=mapReports().filter(r=>r.lat!==null);
@@ -193,13 +216,11 @@ function restoreDetailFocus() {
 async function saveDetail(event,id) {
   event.preventDefault();
   const form=event.currentTarget,button=$('#detail-save');
-  const controls=[...form.querySelectorAll('input,select,textarea,button'),$('#discard-draft')];
-  const disabled=controls.map(control=>control.disabled);
+  const unlock=lockDialog($('#report-dialog'));if(!unlock)return;
   busy(button,true,'Сохраняем…');setError('#detail-error','');
   try {
     rememberDetail();const changes=detailDrafts.get(id);
     if(!changes){showToast('Нет изменений для сохранения');return;}
-    controls.forEach(control=>{control.disabled=true;});
     await api(`/api/reports/${id}`,{method:'PATCH',body:JSON.stringify(changes)});
     if(JSON.stringify(detailDrafts.get(id))===JSON.stringify(changes))detailDrafts.delete(id);
     await loadReports();
@@ -209,12 +230,12 @@ async function saveDetail(event,id) {
     if($('#detail-form')===form){setError('#detail-error',error.message);$('#detail-error').focus();}
     else showToast(error.message);
   } finally {
-    controls.forEach((control,index)=>{if(control.isConnected)control.disabled=disabled[index];});
-    busy(button,false);
+    busy(button,false);unlock();
   }
 }
 
 async function openDetail(id, opener = document.activeElement, discard = false) {
+  if($('#report-dialog').dataset.saving)return;
   if($('#report-dialog').open&&!discard)rememberDetail();
   const r=state.reports.find(x=>x.id===id);if(!r)return;
   if(!$('#report-dialog').open)detailReturnTarget={id,view:state.view,marker:opener?.classList.contains('map-marker')};
@@ -237,8 +258,11 @@ async function openDetail(id, opener = document.activeElement, discard = false) 
 }
 
 async function openNew() {
+  if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}
+  if($('#new-dialog').dataset.saving)return;
   analysisRevision++;
   $('#new-form').reset();$('#save-report').textContent='Сохранить обращение';$('#analysis-result').innerHTML='';$('#analysis-result').hidden=true;setError('#new-error','');$('#new-dialog').showModal();
+  $('.new-form-fields').scrollTop=0;
   clearPickMarker();
   try {
     await CityMaps.ready();
@@ -257,6 +281,7 @@ function clearPickMarker() {
   if(pickMarker){pickMap.removeChild(pickMarker);pickMarker=null;}
 }
 function setLocation(lat,lon) {
+  if($('#new-dialog').dataset.saving)return;
   if(lat<56.5||lat>56.8||lon<124.45||lon>124.95){showToast('Выберите точку в пределах Нерюнгри и ближайших окрестностей');return;}
   $('#new-lat').value=Number(lat).toFixed(6);$('#new-lon').value=Number(lon).toFixed(6);
   if(!pickMap)return;
@@ -283,6 +308,8 @@ async function saveNew(event) {
   event.preventDefault();setError('#new-error','');
   const lat=$('#new-lat').value,lon=$('#new-lon').value;
   if(Boolean(lat)!==Boolean(lon)){setError('#new-error','Укажите обе координаты или уберите точку.');return;}
+  const unlock=lockDialog($('#new-dialog'));if(!unlock)return;
+  analysisRevision++;
   const button=$('#save-report');busy(button,true,'Сохраняем…');
   try {
     const payload={text:$('#new-text').value,address:$('#new-address').value,category:$('#new-category').value||null,lat:lat?Number(lat):null,lon:lon?Number(lon):null};
@@ -290,18 +317,19 @@ async function saveNew(event) {
     if(split){payload.parts=$$('.split-text').map(el=>({text:el.value}));payload.categories=$$('.split-category').map(el=>el.value);}
     const report=await api(split?'/api/reports/split':'/api/reports',{method:'POST',body:JSON.stringify(payload)});
     $('#new-dialog').close();switchDataset('user');showToast(split?`Создано обращений по темам: ${report.reports.length}`:`Обращение ${report.reference} сохранено в разделе «Добавленные»`);
-  }catch(error){setError('#new-error',error.message);}finally{busy(button,false);}
+  }catch(error){setError('#new-error',error.message);}finally{busy(button,false);unlock();}
 }
 async function importCsv(event) {
   event.preventDefault();setError('#import-error','');const file=$('#csv-file').files[0];if(!file)return;
   if(file.size>2_000_000){setError('#import-error','Файл слишком большой. Максимум 2 МБ.');return;}
+  const unlock=lockDialog($('#import-dialog'));if(!unlock)return;
   const button=$('#import-submit');busy(button,true,'Проверяем и загружаем…');
   try {
     const buffer=await file.arrayBuffer();let csv;
     try{csv=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}catch{throw new Error('Сохраните CSV в кодировке UTF-8 и повторите загрузку.');}
     const result=await api('/api/import',{method:'POST',body:JSON.stringify({csv})});
     $('#import-dialog').close();switchDataset('user');showToast(`Загружено обращений: ${result.imported}`);
-  }catch(error){setError('#import-error',error.message);}finally{busy(button,false);}
+  }catch(error){setError('#import-error',error.message);}finally{busy(button,false);unlock();}
 }
 async function loadAnalytics() {
   if(state.loading){$('#analytics-content').innerHTML='<div class="loading-state">Загружаем аналитику…</div>';return;}
@@ -317,11 +345,11 @@ async function loadAnalytics() {
   }catch(error){if(request!==state.analyticsRequest)return;$('#analytics-content').innerHTML=`<div class="empty-state"><h3>Не удалось рассчитать показатели</h3><p>${escapeHtml(error.message)}</p><button class="button secondary" data-action="retry-analytics">Повторить</button></div>`;}
 }
 
-function openImport(){ $('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
+function openImport(){ if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}if($('#import-dialog').dataset.saving)return;$('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
 document.addEventListener('click',event=>{
   const zoom=event.target.closest('[data-zoom]');
   if(zoom){const map=zoom.dataset.map==='pick'?pickMap:cityMap;if(map)map.setLocation({zoom:Math.min(19,Math.max(9,map.zoom+Number(zoom.dataset.zoom)))});}
-  const close=event.target.closest('[data-close]');if(close)$(`#${close.dataset.close}`).close();
+  const close=event.target.closest('[data-close]');if(close){const dialog=$(`#${close.dataset.close}`);if(!dialog.dataset.saving)dialog.close();}
   const report=event.target.closest('[data-report]');if(report)openDetail(Number(report.dataset.report),report);
   const empty=event.target.closest('[data-empty-action]');if(empty){if(empty.dataset.emptyAction==='new')openNew();else resetFilters();}
   const action=event.target.closest('[data-action]');if(action?.dataset.action==='import')openImport();if(action?.dataset.action==='retry-analytics')loadAnalytics();if(action?.dataset.action==='method')$('#method-dialog').showModal();
@@ -334,6 +362,12 @@ $$('[data-dataset]').forEach(b=>b.addEventListener('click',()=>switchDataset(b.d
 $('#sort').addEventListener('change',()=>{state.sort=$('#sort').value;renderReports();});
 $('#map-mode').addEventListener('change',()=>{renderReports();showToast($('#map-mode').value==='problems'?'Одна точка на проблему. Место определяется по основной записи группы.':'На карте показаны отдельные обращения');});
 $('#reset-filters').addEventListener('click',()=>resetFilters());$('#fit-map').addEventListener('click',fitMap);
+$('#filter-toggle').addEventListener('click',()=>{
+  const expanded=$('#filter-toggle').getAttribute('aria-expanded')!=='true';
+  $('#filter-toggle').setAttribute('aria-expanded',String(expanded));
+  $('#filters').classList.toggle('expanded',expanded);
+});
+$$('dialog').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(dialog.dataset.saving)event.preventDefault();}));
 $('#zoom-lock').addEventListener('click',()=>{
   if(!cityMap)return;
   const button=$('#zoom-lock'),locked=button.getAttribute('aria-checked')!=='true';
@@ -357,6 +391,7 @@ async function initialize() {
   if(window.CITY_CONFIG?.apiBase && !state.meta) $('#as-of').textContent='Подключаем сервер. После простоя это может занять около минуты.';
   try {
     if(!state.meta){state.meta=await api('/api/meta');$('#category-filter').innerHTML='<option value="">Все категории</option>'+categoryOptions();$('#new-category').innerHTML=categoryOptions('',true);}
+    $('#new-open').disabled=false;$('#import-open').disabled=false;
     if(state.meta.temporary_storage){$('#hosting-notice').hidden=false;$('#storage-note').textContent='Временное хранение на сервере';}
     $$('.owner-code-note').forEach(note=>{note.hidden=!state.meta.temporary_storage;});
     updateDatasetDescription();

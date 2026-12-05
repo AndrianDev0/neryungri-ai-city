@@ -8,14 +8,14 @@
   <meta name="theme-color" content="#f5f5f7">
   <link rel="icon" type="image/svg+xml" href="static/logo.svg">
   <script src="static/config.js"></script>
-  <script src="static/connection.js?v=20261018-check"></script>
+  <script src="static/connection.js?v=20261205"></script>
   <script src="static/appearance.js?v=20261018-theme-label"></script>
-  <link rel="stylesheet" href="static/design.css?v=20261018-copy">
+  <link rel="stylesheet" href="static/design.css?v=20261205">
   <script src="static/report-scroll.js" defer></script>
   <script src="static/maps.js?v=20261018-copy" defer></script>
-  <script src="static/problems.js?v=20261018-check" defer></script>
-  <script src="static/workflow.js?v=20261018-check" defer></script>
-  <script src="static/app.js?v=20261018-check" defer></script>
+  <script src="static/problems.js?v=20261205" defer></script>
+  <script src="static/workflow.js?v=20261205" defer></script>
+  <script src="static/app.js?v=20261205" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Перейти к обращениям</a>
@@ -39,7 +39,7 @@
   <main id="main" class="main">
     <header class="page-header">
       <div><div class="breadcrumb">Нерюнгри</div><h1 id="page-title">Карта обращений</h1></div>
-      <div class="header-actions"><button class="button secondary" id="import-open"><span data-icon="upload"></span><span>Добавить обращения из файла</span></button><button class="button primary" id="new-open"><span data-icon="plus"></span><span>Новое обращение</span></button></div>
+      <div class="header-actions"><button class="button secondary" id="import-open" disabled><span data-icon="upload"></span><span>Добавить обращения из файла</span></button><button class="button primary" id="new-open" disabled><span data-icon="plus"></span><span>Новое обращение</span></button></div>
     </header>
     <section class="dataset-strip" aria-label="Выбор набора данных">
       <div class="dataset-switch" role="group" aria-label="Обращения"><button data-dataset="demo" class="selected" aria-pressed="true">Учебные</button><button data-dataset="user" aria-pressed="false">Добавленные</button></div>
@@ -51,10 +51,13 @@
     <p id="problem-summary" class="problem-summary" aria-live="polite"></p>
     <section id="filters" class="filters" aria-label="Фильтры обращений">
       <label class="search-field"><span data-icon="search"></span><input id="search" type="search" placeholder="Адрес, текст или номер" aria-label="Поиск по обращениям"></label>
+      <button type="button" class="button secondary filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-options">Фильтры</button>
+      <div id="filter-options" class="filter-options">
       <label class="sr-only" for="category-filter">Категория</label><select id="category-filter"><option value="">Все категории</option></select>
       <label class="sr-only" for="priority-filter">Приоритет</label><select id="priority-filter"><option value="">Любой приоритет</option><option value="high">Высокий</option><option value="medium">Повышенный</option><option value="normal">Обычный</option></select>
       <label class="sr-only" for="status-filter">Статус</label><select id="status-filter"><option value="">Все статусы</option><option value="new">Новые</option><option value="in_progress">В работе</option><option value="resolved">Решённые</option></select>
       <button class="text-button" id="reset-filters">Сбросить</button>
+      </div>
     </section>
     <section id="map-view" class="view map-workspace" aria-label="Карта и список обращений">
       <div class="map-panel">
@@ -79,6 +82,7 @@
 <dialog id="new-dialog" class="form-dialog" aria-labelledby="new-title">
   <div class="dialog-top"><div><div class="eyebrow">Добавленные обращения</div><h2 id="new-title">Новое обращение</h2></div><button class="icon-button" data-close="new-dialog" aria-label="Закрыть новое обращение"><span data-icon="close"></span></button></div>
   <form id="new-form">
+    <div class="new-form-fields">
     <label for="new-text">Что произошло <span class="required">*</span></label><textarea id="new-text" name="text" required minlength="5" maxlength="4000" rows="4" placeholder="Опишите проблему без ФИО, телефонов и других личных данных"></textarea>
     <div class="analyze-row"><button class="button secondary" id="analyze-button" type="button"><span data-icon="scan"></span>Разобрать обращение</button><span>Категорию можно исправить</span></div>
     <div id="analysis-result" class="analysis-result" aria-live="polite" hidden></div>
@@ -88,7 +92,8 @@
     <div class="pick-map-shell"><div id="pick-map" role="region" aria-label="Выбор места обращения на карте"></div><div class="map-zoom" id="pick-zoom" hidden><button type="button" data-zoom="1" data-map="pick" aria-label="Увеличить карту выбора места">+</button><button type="button" data-zoom="-1" data-map="pick" aria-label="Уменьшить карту выбора места">−</button></div><div id="pick-notice" class="pick-notice" role="status">Загружаем Яндекс Карты…</div></div>
     <div class="form-columns coordinate-fields"><div><label for="new-lat">Широта</label><input id="new-lat" type="number" step="any" min="56.50" max="56.80" placeholder="56.6620"></div><div><label for="new-lon">Долгота</label><input id="new-lon" type="number" step="any" min="124.45" max="124.95" placeholder="124.7150"></div></div>
     <p class="field-help owner-code-note" hidden>Для сохранения нужен код владельца.</p>
-    <div id="new-error" class="form-error" role="alert" hidden></div><div class="dialog-actions"><button type="button" class="button secondary" data-close="new-dialog">Отмена</button><button class="button primary" id="save-report" type="submit">Сохранить обращение</button></div>
+    </div>
+    <footer class="new-form-footer"><div id="new-error" class="form-error" role="alert" hidden></div><div class="dialog-actions"><button type="button" class="button secondary" data-close="new-dialog">Отмена</button><button class="button primary" id="save-report" type="submit">Сохранить обращение</button></div></footer>
   </form>
 </dialog>
 <dialog id="import-dialog" class="form-dialog compact-dialog" aria-labelledby="import-title">

@@ -57,9 +57,10 @@ function setupWorkflow(report) {
   $('#photo-form').onsubmit=async event=>{
     event.preventDefault();const file=$('#photo-file').files[0];if(!file)return;
     setError('#photo-error','');if(file.size>5_000_000){setError('#photo-error','Фото должно быть не больше 5 МБ');return;}
+    const unlock=lockDialog($('#report-dialog'));if(!unlock)return;
     const button=$('#photo-upload');busy(button,true,'Загружаем…');
     try{await api(`/api/reports/${report.id}/photos?phase=${$('#photo-phase').value}`,{method:'POST',headers:{'Content-Type':file.type},body:file});$('#photo-file').value='';await loadAttachments(report.id);showToast('Фото добавлено');}
-    catch(error){setError('#photo-error',error.message);}finally{busy(button,false);}
+    catch(error){setError('#photo-error',error.message);}finally{busy(button,false);unlock();}
   };
   loadAttachments(report.id);
 }
@@ -76,7 +77,8 @@ async function loadAttachments(id) {
   $('#history-list').innerHTML=history.status==='fulfilled'?(history.value.events.length?`<ol class="history-list">${history.value.events.map(e=>`<li><strong>${escapeHtml(e.action)}</strong><time>${dateFull(e.created_at)}</time><ul>${Object.entries(e.changes).map(([key,v])=>`<li>${escapeHtml(historyLabels[key]||key)}: ${escapeHtml(historyValue(key,v.before))} → ${escapeHtml(historyValue(key,v.after))}</li>`).join('')}</ul></li>`).join('')}</ol>`:'<p>Изменений пока нет. Старые действия до включения истории не восстановлены.</p>'):'<p>Историю загрузить не удалось.</p>';
   $('#photo-list').innerHTML=photos.status==='fulfilled'?(photos.value.photos.length?`<div class="photo-grid">${photos.value.photos.map(p=>`<figure><a href="${escapeHtml(cityApiUrl(`/api/photos/${p.id}`))}" target="_blank" rel="noopener"><img src="${escapeHtml(cityApiUrl(`/api/photos/${p.id}`))}" alt="${p.phase==='before'?'До':'После'} ремонта, фото ${p.id}"></a><figcaption>${p.phase==='before'?'До':'После'} ремонта · ${dateShort(p.created_at)}</figcaption><button type="button" class="text-button" data-delete-photo="${p.id}">Удалить фото ${p.id}</button></figure>`).join('')}</div>`:'<p>Фотографий пока нет.</p>'):'<p>Фото загрузить не удалось.</p>';
   $$('[data-delete-photo]').forEach(button=>button.onclick=async()=>{
-    busy(button,true,'Удаляем…');try{await api(`/api/reports/${id}/photos/${button.dataset.deletePhoto}`,{method:'DELETE'});await loadAttachments(id);}catch(error){setError('#photo-error',error.message);busy(button,false);}
+    const unlock=lockDialog($('#report-dialog'));if(!unlock)return;
+    busy(button,true,'Удаляем…');try{await api(`/api/reports/${id}/photos/${button.dataset.deletePhoto}`,{method:'DELETE'});await loadAttachments(id);}catch(error){setError('#photo-error',error.message);}finally{busy(button,false);unlock();}
   });
 }
 
@@ -110,6 +112,6 @@ function mapReports(reports=visibleReports()) {
 function splitSuggestions(result) {
   if(!result.suggestions?.length)return;
   $('#analysis-result').insertAdjacentHTML('beforeend',`<div id="split-suggestions"><label class="check-label"><input type="checkbox" id="split-enabled">Разделить на обращения по темам</label><p class="field-help">Проверьте тексты. У обращений останутся общий адрес, точка на карте и связь с исходным сообщением.</p>${result.suggestions.map((s,i)=>`<label for="split-text-${i}">Тема ${i+1}</label><select aria-label="Категория темы ${i+1}" class="split-category">${categoryOptions(s.category)}</select><textarea id="split-text-${i}" class="split-text" required minlength="5" maxlength="4000" rows="2">${escapeHtml(s.text)}</textarea>`).join('')}</div>`);
-  const toggle=()=>{$$('.split-text').forEach(el=>el.required=$('#split-enabled').checked);$('#save-report').textContent=$('#split-enabled').checked?'Создать обращения по темам':'Сохранить обращение';};
+  const toggle=()=>{const enabled=$('#split-enabled').checked;$$('.split-text,.split-category').forEach(el=>{el.disabled=!enabled;});$$('.split-text').forEach(el=>el.required=enabled);$('#save-report').textContent=enabled?'Создать обращения по темам':'Сохранить обращение';};
   $('#split-enabled').addEventListener('change',toggle);toggle();
 }

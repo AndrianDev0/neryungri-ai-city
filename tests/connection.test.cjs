@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '../static/connection.js'), 
 function client(statuses = [200]) {
   const calls = [];
   const context = {
-    Headers, URL,
+    Headers, URL, AbortController, setTimeout, clearTimeout,
     CITY_CONFIG: {apiBase: 'https://city.example'},
     sessionStorage: {getItem: () => 'owner-code', removeItem() {}, setItem() {}},
     prompt: () => 'replacement-code',
@@ -30,6 +30,20 @@ test('public reads remain simple CORS requests even after owner login', async ()
   assert.equal(calls[0].url, 'https://city.example/api/meta');
   assert.equal(calls[0].headers.has('Content-Type'), false);
   assert.equal(calls[0].headers.has('Authorization'), false);
+});
+
+test('a stalled request is aborted and never retried automatically', async () => {
+  const {request,context}=client();
+  let abortTimer,attempts=0;
+  context.setTimeout=callback=>{abortTimer=callback;return 1;};
+  context.clearTimeout=()=>{};
+  context.fetch=(url,options)=>{attempts++;return new Promise((resolve,reject)=>{
+    options.signal.addEventListener('abort',()=>reject(new Error('Timed out')));
+  });};
+  const pending=request('/api/reports',{method:'POST',body:'{}'});
+  abortTimer();
+  await assert.rejects(pending,/Timed out/);
+  assert.equal(attempts,1);
 });
 
 test('writes keep JSON and owner authentication, including retry', async () => {

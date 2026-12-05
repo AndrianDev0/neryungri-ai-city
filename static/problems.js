@@ -49,16 +49,18 @@ function renderProblemDetails(report) {
 }
 
 async function saveRelation(report,button,method,body) {
+  const unlock=lockDialog($('#report-dialog'));if(!unlock)return;
   rememberDetail();
   const draft=detailDrafts.get(report.id);
   busy(button,true,'Сохраняем связь…');setError('#relation-error','');
   try {
     await api(`/api/reports/${report.id}/relation`,{method,...(body?{body:JSON.stringify(body)}:{})});
     await loadReports();
+    unlock();
     if($('#report-dialog').open&&state.selected===report.id){if(draft)detailDrafts.set(report.id,draft);else detailDrafts.delete(report.id);await openDetail(report.id,undefined,true);$('#problem-links').open=true;$('#problem-links').focus();}
     showToast(method==='DELETE'?'Связь снята':'Связь подтверждена');
   }catch(error){setError('#relation-error',error.message);$('#relation-error')?.focus();}
-  finally{if(button.isConnected)busy(button,false);}
+  finally{if(button.isConnected)busy(button,false);unlock();}
 }
 
 function renderProblemAnalytics(data) {

@@ -14,6 +14,8 @@ function harness() {
     if (!nodes.has(selector)) nodes.set(selector, {
       value: '', textContent: '', innerHTML: '', hidden: false, open: true,
       dataset: {}, reportValidity: () => true,
+      disabled:false,isConnected:true,querySelectorAll:()=>[],
+      setAttribute() {},removeAttribute() {},close(){this.open=false;},
     });
     return nodes.get(selector);
   };
@@ -91,8 +93,9 @@ test('analytics waits for reports instead of combining datasets', async () => {
 
 test('saving one card does not close another card opened while waiting', async () => {
   const h = harness(), api = deferredApi(h);
-  const field = {disabled:false,isConnected:true};
+  const field = {disabled:false,isConnected:true,dataset:{}};
   const submittedForm = {querySelectorAll: () => [field]};
+  h.node('#report-dialog').querySelectorAll=()=>[field];
   const drafts = new Map([[1,{status:'in_progress'}]]);
   let closed = false;
   h.node('#report-dialog').close = () => { closed = true; };
@@ -109,6 +112,53 @@ test('saving one card does not close another card opened while waiting', async (
   assert.equal(closed, false);
   assert.equal(field.disabled, false);
   assert.equal(drafts.has(1), false);
+});
+
+test('new report sends once, freezes fields and restores them after a failure', async () => {
+  const h=harness(), api=deferredApi(h);
+  h.context.eventStub={preventDefault(){}};
+  h.node('#new-text').value='Не работает фонарь';
+  const controls=[h.node('#new-text'),h.node('#save-report')];
+  h.node('#new-dialog').querySelectorAll=()=>controls;
+  const pending=h.run('saveNew(eventStub)');
+  assert.equal(controls[0].disabled,true);
+  assert.equal(h.node('#new-dialog').dataset.saving,'true');
+  await h.run('saveNew(eventStub)');
+  // If a second request were sent, the first promise would never settle.
+  api.reject(new Error('Offline'));
+  await pending;
+  assert.equal(h.node('#new-dialog').open,true);
+  assert.equal(h.node('#new-text').value,'Не работает фонарь');
+  assert.equal(h.node('#new-error').textContent,'Offline');
+  assert.equal(controls[0].disabled,false);
+  assert.equal(h.node('#save-report').disabled,false);
+  assert.equal(h.node('#new-dialog').dataset.saving,undefined);
+});
+
+test('dialog lock preserves intentionally disabled fields and releases finished analysis', () => {
+  const h=harness();
+  const button=h.node('#analyze-button'),field=h.node('#new-text');
+  field.disabled=true;
+  h.node('#new-dialog').querySelectorAll=()=>[button,field];
+  h.run("busy($('#analyze-button'),true,'Анализ…');var unlock=lockDialog($('#new-dialog'));");
+  h.run("busy($('#analyze-button'),false);unlock();");
+  assert.equal(button.disabled,false);
+  assert.equal(field.disabled,true);
+});
+
+test('saving invalidates analysis so it cannot change the submitted category', async () => {
+  const h=harness();
+  let analyzeResolve,saveResolve;
+  h.context.pendingApi=path=>new Promise(resolve=>{if(path==='/api/analyze')analyzeResolve=resolve;else saveResolve=resolve;});
+  h.run('api=pendingApi;switchDataset=()=>{};showToast=()=>{}');
+  h.node('#new-text').value='Не работает фонарь';
+  h.context.eventStub={preventDefault(){}};
+  const analysisPending=h.run('analyzeText()');
+  const savePending=h.run('saveNew(eventStub)');
+  analyzeResolve(analysis);await analysisPending;
+  assert.equal(h.node('#new-category').value,'');
+  saveResolve({reference:'Н-019'});await savePending;
+  assert.equal(h.node('#new-dialog').open,false);
 });
 
 test('location picker opens at city center when only one coordinate is filled', async () => {
