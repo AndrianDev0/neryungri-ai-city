@@ -202,3 +202,6 @@ dialog::backdrop{background:#16161d66;backdrop-filter:blur(3px)}.form-dialog{wid
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:380px){.nav-item{flex-direction:column;gap:4px;padding:8px 4px;font-size:13px;min-width:0}.navigation{gap:2px}.map-toolbar-actions{gap:8px}.map-toolbar-actions .button{flex:1}}
+.more-reports{width:100%}
+.map-deferred .map-toolbar{display:none}
+@media(max-width:720px){.map-workspace.map-deferred .map-panel{height:112px}.map-deferred .map-notice{padding:10px;gap:4px}dialog::backdrop{backdrop-filter:none}}

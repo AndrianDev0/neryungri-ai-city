@@ -62,7 +62,13 @@ function setupWorkflow(report) {
     try{await api(`/api/reports/${report.id}/photos?phase=${$('#photo-phase').value}`,{method:'POST',headers:{'Content-Type':file.type},body:file});$('#photo-file').value='';await loadAttachments(report.id);showToast('Фото добавлено');}
     catch(error){setError('#photo-error',error.message);}finally{busy(button,false);unlock();}
   };
-  loadAttachments(report.id);
+  const sections=[$('#photo-section'),$('#history-section')];
+  const loadWhenOpened=()=>{
+    if(!sections.some(section=>section.open))return;
+    for(const section of sections)section.removeEventListener('toggle',loadWhenOpened);
+    loadAttachments(report.id);
+  };
+  for(const section of sections)section.addEventListener('toggle',loadWhenOpened);
 }
 
 window.addEventListener('beforeunload',event=>{if(detailDrafts.size){event.preventDefault();event.returnValue='';}});
@@ -102,9 +108,10 @@ function showEditPoint(lat,lon){if(editMarker)CityMaps.moveMarker(editMarker,[lo
 
 function mapReports(reports=visibleReports()) {
   if($('#map-mode').value!=='problems')return reports;
+  const roots=new Map(state.reports.map(r=>[r.id,r]));
   const seen=new Set();return reports.flatMap(r=>{
     if(seen.has(r.problem_id))return [];seen.add(r.problem_id);
-    const root=state.reports.find(x=>x.id===r.problem_id)||r;
+    const root=roots.get(r.problem_id)||r;
     return [root];
   });
 }

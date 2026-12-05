@@ -38,6 +38,30 @@ function deferredApi(h) {
 
 const analysis = {category:'lighting',category_label:'Освещение',priority:'normal',reasons:[],review_required:false};
 
+test('500 reports render in batches while filtering searches all records', () => {
+  const h=harness();
+  h.run(`state.loading=false;state.reports=Array.from({length:500},(_,id)=>({
+    id,reference:'R'+id,text:'report '+id,created_at:'2026-10-10',lat:null,priority:'normal'
+  }));renderReports();`);
+  const rows=()=> (h.node('#report-list').innerHTML.match(/data-report="/g)||[]).length;
+  assert.equal(rows(),30);
+  assert.equal(h.node('#registry-list').innerHTML,'');
+  h.run('listLimit+=30;renderReports()');
+  assert.equal(rows(),60);
+  h.node('#search').value='R499';
+  h.run('renderReports()');
+  assert.equal(rows(),1);
+  assert.match(h.node('#report-list').innerHTML,/R499/);
+});
+
+test('mobile start offers a map without requesting the SDK', async () => {
+  const h=harness();
+  h.context.window.matchMedia=()=>({matches:true});
+  h.node('#map-view').classList={add(){}};
+  await h.run('initMap()');
+  assert.match(h.node('#map-notice').innerHTML,/Загрузить карту/);
+});
+
 test('a late analysis does not replace a changed report or manual category', async () => {
   for (const field of ['#new-text', '#new-category']) {
     const h = harness(), api = deferredApi(h);

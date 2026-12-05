@@ -21,6 +21,11 @@ $$('[data-icon]').forEach(el => {el.innerHTML = icon(el.dataset.icon);});
 const state = {dataset:'demo', view:'map', reports:[], meta:null, selected:null, markers:new Map(), loading:true, failed:false, sort:'priority', request:0, analyticsRequest:0};
 let cityMap, pickMap, pickMarker, toastTimer, detailReturnTarget, mapLoading=false;
 let analysisRevision=0;
+let listLimit=30;
+const shortDateFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'Asia/Yakutsk'});
+function deferMap() {
+  return typeof window.matchMedia==='function' && (window.matchMedia('(max-width: 720px)').matches || window.navigator?.connection?.saveData || window.navigator?.deviceMemory<=2);
+}
 const center = [124.715, 56.662];
 const titles = {map:'Карта обращений', registry:'Реестр обращений', analytics:'Аналитика обращений'};
 
@@ -71,7 +76,7 @@ function updateFilterCount() {
   const count=['#category-filter','#priority-filter','#status-filter'].filter(s=>$(s).value).length;
   $('#filter-toggle').textContent=count?`Фильтры · ${count}`:'Фильтры';
 }
-function dateShort(value) {return new Date(value).toLocaleDateString('ru-RU', {day:'numeric', month:'short', timeZone:'Asia/Yakutsk'});}
+function dateShort(value) {return shortDateFormat.format(new Date(value));}
 function dateFull(value) {return new Date(value).toLocaleString('ru-RU', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yakutsk'});}
 function priorityHtml(report) {return `<span class="priority-label ${report.priority}">${escapeHtml(report.priority_label)}</span>`;}
 function categoryOptions(selected = '', includeAuto = false) {return (includeAuto ? '<option value="">Определить автоматически</option>' : '') + Object.entries(state.meta.categories).map(([key,label])=>`<option value="${key}"${key===selected?' selected':''}>${escapeHtml(label)}</option>`).join('');}
@@ -84,8 +89,15 @@ function mapError(target, error, picker=false) {
   $(target).innerHTML=`<strong>${missing?'Яндекс Карты пока не подключены':'Не удалось загрузить Яндекс Карты'}</strong><p>${escapeHtml(message)}</p>${picker?'<p>Введите координаты ниже или сохраните обращение без точки.</p>':!state.loading&&!state.failed?'<p>Обращения доступны в списке и реестре.</p>':''}<div class="map-notice-actions">${hosted?'':'<button type="button" class="button small secondary" data-action="map-help">Настройка карты</button>'}${picker?'':'<button type="button" class="text-button" data-action="retry-map">Обновить страницу</button>'}</div>`;
   $(target).hidden=false;
 }
-async function initMap() {
+async function initMap(explicit=false) {
   if(cityMap||mapLoading)return;
+  if(!explicit && deferMap() && !cityMap){
+    $('#map-view').classList.add('map-deferred');
+    $('#map-notice').innerHTML='<button class="button secondary" type="button" data-action="load-map">Загрузить карту</button><p>Список обращений доступен без карты.</p>';
+    return;
+  }
+  $('#map-view').classList.remove('map-deferred');
+  $('#map-notice').textContent='Загружаем Яндекс Карты…';
   mapLoading=true;
   try {
     await CityMaps.ready();
@@ -130,11 +142,20 @@ function renderReports() {
   $('#visible-count').textContent=reports.length; $('#registry-count').textContent=reports.length;
   if(state.loading) {$('#report-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; $('#registry-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; return;}
   if(state.failed) {$('#report-list').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» над сводкой.</p></div>'; $('#registry-list').innerHTML=$('#report-list').innerHTML; return;}
-  $('#report-list').innerHTML = reports.length ? reports.map(r=>`<button class="report-row${state.selected===r.id?' selected':''}" data-report="${r.id}" aria-label="Открыть ${escapeHtml(r.reference)}: ${escapeHtml(r.category_label)}"><div class="report-meta"><span class="reference">${r.reference}</span>${priorityHtml(r)}</div><h3>${escapeHtml(r.category_label)}</h3><p class="report-excerpt">${escapeHtml(r.text)}</p><div class="report-location">${icon('pin')}<span>${escapeHtml(r.address || 'Место не указано')}${r.lat===null && r.address?' · без точки':''}</span></div><div class="report-bottom"><span class="status-label ${r.status}">${r.status_label}</span><span>${dateShort(r.created_at)}</span></div></button>`).join('') : emptyHtml();
-  $('#registry-list').innerHTML = reports.length ? reports.map(r=>`<button class="registry-item" data-report="${r.id}" aria-label="Открыть ${r.reference}: ${escapeHtml(r.category_label)}"><span class="reference">${r.reference}</span><div><strong>${escapeHtml(r.category_label)}</strong><p>${escapeHtml(r.text)}</p></div><span class="registry-address">${escapeHtml(r.address || 'Место не указано')}<br>${dateShort(r.created_at)}</span>${priorityHtml(r)}<span class="status-label ${r.status}">${r.status_label}</span></button>`).join('') : emptyHtml();
-  if(cityMap) {
-    clearMarkers();
+  const more=reports.length>listLimit?'<button class="text-button more-reports" data-action="more-reports">Показать ещё '+Math.min(30,reports.length-listLimit)+'</button>':'';
+  if(state.view==='map') $('#report-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="report-row${state.selected===r.id?' selected':''}" data-report="${r.id}" aria-label="Открыть ${escapeHtml(r.reference)}: ${escapeHtml(r.category_label)}"><div class="report-meta"><span class="reference">${r.reference}</span>${priorityHtml(r)}</div><h3>${escapeHtml(r.category_label)}</h3><p class="report-excerpt">${escapeHtml(r.text)}</p><div class="report-location">${icon('pin')}<span>${escapeHtml(r.address || 'Место не указано')}${r.lat===null && r.address?' · без точки':''}</span></div><div class="report-bottom"><span class="status-label ${r.status}">${r.status_label}</span><span>${dateShort(r.created_at)}</span></div></button>`).join('')+more : emptyHtml();
+  if(state.view==='registry') $('#registry-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="registry-item" data-report="${r.id}" aria-label="Открыть ${r.reference}: ${escapeHtml(r.category_label)}"><span class="reference">${r.reference}</span><div><strong>${escapeHtml(r.category_label)}</strong><p>${escapeHtml(r.text)}</p></div><span class="registry-address">${escapeHtml(r.address || 'Место не указано')}<br>${dateShort(r.created_at)}</span>${priorityHtml(r)}<span class="status-label ${r.status}">${r.status_label}</span></button>`).join('')+more : emptyHtml();
+  if(cityMap && state.view==='map') {
+    const visibleIds=new Set(mapped.map(r=>r.id));
+    for(const [id,marker] of state.markers){
+      if(!visibleIds.has(id)){cityMap.removeChild(marker.entity);state.markers.delete(id);}
+    }
     for (const r of mapped.filter(x=>x.lat!==null)) {
+      const existing=state.markers.get(r.id);
+      if(existing){
+        existing.element.title=existing.element.getAttribute('aria-label')+($('#map-mode').value==='problems'?` · Обращений: ${r.problem_report_count}`:'');
+        continue;
+      }
       const markerElement=document.createElement('button');
       markerElement.type='button';markerElement.className='map-marker';
       markerElement.innerHTML=`<span class="marker-disc ${r.priority}${r.status==='resolved'?' resolved':''}${state.selected===r.id?' selected':''}">${r.id}</span>`;
@@ -148,6 +169,7 @@ function renderReports() {
   }
 }
 async function loadReports() {
+  listLimit=30;
   const request=++state.request;
   state.analyticsRequest++;
   state.loading=true; state.failed=false; state.reports=[];
@@ -190,6 +212,7 @@ function switchView(view) {
   $$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   ['map','registry','analytics'].forEach(v=>$(`#${v}-view`).hidden=v!==view);
   $('#filters').hidden=view==='analytics';
+  if(view!=='analytics')renderReports();
   if(view==='map'&&!cityMap)initMap();
   if(view==='analytics')loadAnalytics();
 }
@@ -264,6 +287,14 @@ async function openNew() {
   $('#new-form').reset();$('#save-report').textContent='Сохранить обращение';$('#analysis-result').innerHTML='';$('#analysis-result').hidden=true;setError('#new-error','');$('#new-dialog').showModal();
   $('.new-form-fields').scrollTop=0;
   clearPickMarker();
+  if(deferMap()&&!pickMap){
+    $('#pick-notice').innerHTML='<button type="button" class="button secondary" data-action="load-picker">Выбрать место на карте</button>';
+    return;
+  }
+  await loadPicker();
+}
+async function loadPicker() {
+  $('#pick-notice').textContent='Загружаем Яндекс Карты…';
   try {
     await CityMaps.ready();
     if(!$('#new-dialog').open)return;
@@ -347,6 +378,15 @@ async function loadAnalytics() {
 
 function openImport(){ if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}if($('#import-dialog').dataset.saving)return;$('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
 document.addEventListener('click',event=>{
+  if(event.target.closest('[data-action="load-map"]'))initMap(true);
+  if(event.target.closest('[data-action="load-picker"]'))loadPicker();
+  if(event.target.closest('[data-action="more-reports"]')){
+    const previous=listLimit;
+    listLimit+=30;
+    renderReports();
+    const container=state.view==='registry'?'#registry-list':'#report-list';
+    $(container).querySelectorAll('[data-report]')[previous]?.focus({preventScroll:true});
+  }
   const zoom=event.target.closest('[data-zoom]');
   if(zoom){const map=zoom.dataset.map==='pick'?pickMap:cityMap;if(map)map.setLocation({zoom:Math.min(19,Math.max(9,map.zoom+Number(zoom.dataset.zoom)))});}
   const close=event.target.closest('[data-close]');if(close){const dialog=$(`#${close.dataset.close}`);if(!dialog.dataset.saving)dialog.close();}
@@ -358,7 +398,9 @@ document.addEventListener('click',event=>{
 });
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
 $$('[data-dataset]').forEach(b=>b.addEventListener('click',()=>switchDataset(b.dataset.dataset)));
-['#search','#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).addEventListener('input',renderReports));
+let searchTimer;
+$('#search').addEventListener('input',()=>{clearTimeout(searchTimer);listLimit=30;searchTimer=setTimeout(renderReports,120);});
+['#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).addEventListener('input',()=>{listLimit=30;renderReports();}));
 $('#sort').addEventListener('change',()=>{state.sort=$('#sort').value;renderReports();});
 $('#map-mode').addEventListener('change',()=>{renderReports();showToast($('#map-mode').value==='problems'?'Одна точка на проблему. Место определяется по основной записи группы.':'На карте показаны отдельные обращения');});
 $('#reset-filters').addEventListener('click',()=>resetFilters());$('#fit-map').addEventListener('click',fitMap);
