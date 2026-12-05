@@ -203,5 +203,11 @@ dialog::backdrop{background:#16161d66;backdrop-filter:blur(3px)}.form-dialog{wid
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:380px){.nav-item{flex-direction:column;gap:4px;padding:8px 4px;font-size:13px;min-width:0}.navigation{gap:2px}.map-toolbar-actions{gap:8px}.map-toolbar-actions .button{flex:1}}
 .more-reports{width:100%}
+.dataset-strip p,.field-help,.panel-subtitle,.registry-address,.report-location,
+.method-copy p,.new-form-fields>label,.detail-form label,.dialog-description{font-size:1rem;line-height:1.55}
+.report-bottom,.priority-label,.reference,.problem-summary,.map-legend,
+.workspace-footer,.workspace-footer #storage-note,.footer-method,.summary-note{font-size:.9375rem;line-height:1.5}
+.method-copy p{max-width:62ch}.report-excerpt,.detail-text{line-height:1.6}
+.workspace-footer,.problem-summary{overflow-wrap:anywhere}
 .map-deferred .map-toolbar{display:none}
 @media(max-width:720px){.map-workspace.map-deferred .map-panel{height:112px}.map-deferred .map-notice{padding:10px;gap:4px}dialog::backdrop{backdrop-filter:none}}

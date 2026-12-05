@@ -27,7 +27,7 @@ function deferMap() {
   return typeof window.matchMedia==='function' && (window.matchMedia('(max-width: 720px)').matches || window.navigator?.connection?.saveData || window.navigator?.deviceMemory<=2);
 }
 const center = [124.715, 56.662];
-const titles = {map:'Карта обращений', registry:'Реестр обращений', analytics:'Аналитика обращений'};
+const titles = {map:'Карта обращений', registry:'Список обращений', analytics:'Статистика обращений'};
 
 async function api(path, options = {}) {
   let response;
@@ -86,7 +86,7 @@ function mapError(target, error, picker=false) {
   const missing=error.code==='missing-key';
   const hosted=state.meta?.temporary_storage || window.CITY_CONFIG?.apiBase;
   const message=missing&&hosted?'Карта ещё не настроена владельцем сайта.':error.message;
-  $(target).innerHTML=`<strong>${missing?'Яндекс Карты пока не подключены':'Не удалось загрузить Яндекс Карты'}</strong><p>${escapeHtml(message)}</p>${picker?'<p>Введите координаты ниже или сохраните обращение без точки.</p>':!state.loading&&!state.failed?'<p>Обращения доступны в списке и реестре.</p>':''}<div class="map-notice-actions">${hosted?'':'<button type="button" class="button small secondary" data-action="map-help">Настройка карты</button>'}${picker?'':'<button type="button" class="text-button" data-action="retry-map">Обновить страницу</button>'}</div>`;
+  $(target).innerHTML=`<strong>${missing?'Яндекс Карты пока не подключены':'Не удалось загрузить Яндекс Карты'}</strong><p>${escapeHtml(message)}</p>${picker?'<p>Введите координаты ниже или сохраните обращение без точки.</p>':!state.loading&&!state.failed?'<p>Пока можно открыть обращение из списка.</p>':''}<div class="map-notice-actions">${hosted?'':'<button type="button" class="button small secondary" data-action="map-help">Настройка карты</button>'}${picker?'':'<button type="button" class="text-button" data-action="retry-map">Обновить страницу</button>'}</div>`;
   $(target).hidden=false;
 }
 async function initMap(explicit=false) {
@@ -122,7 +122,7 @@ function visibleReports() {
 }
 function emptyHtml() {
   const hasRecords = state.reports.length > 0;
-  return `<div class="empty-state">${icon(hasRecords?'search':'list')}<h3>${hasRecords?'Ничего не найдено':'Пока нет обращений'}</h3><p>${hasRecords?'Измените запрос или сбросьте фильтры.':'Добавьте первое обращение или загрузите CSV.'}</p><button class="button secondary" data-empty-action="${hasRecords?'reset':'new'}">${hasRecords?'Сбросить фильтры':'Добавить обращение'}</button></div>`;
+  return `<div class="empty-state">${icon(hasRecords?'search':'list')}<h3>${hasRecords?'Ничего не найдено':'Пока нет обращений'}</h3><p>${hasRecords?'Измените запрос или сбросьте фильтры.':'Нажмите «Добавить обращение», чтобы описать проблему.'}</p><button class="button secondary" data-empty-action="${hasRecords?'reset':'new'}">${hasRecords?'Сбросить фильтры':'Добавить обращение'}</button></div>`;
 }
 function renderSummary() {
   const r = state.reports;
@@ -130,9 +130,9 @@ function renderSummary() {
   $('#stat-high').textContent=r.filter(x=>x.priority==='high'&&x.status!=='resolved').length;
   $('#stat-progress').textContent=r.filter(x=>x.status==='in_progress').length;
   $('#stat-unlocated').textContent=r.filter(x=>x.lat===null).length;
-  $('#as-of').textContent = `На ${dateShort(state.meta.today+'T12:00:00+09:00')}`;
+  $('#as-of').textContent = `${dateShort(state.meta.today+'T12:00:00+09:00')}`;
   const problems=r.filter(x=>x.id===x.problem_id);
-  $('#problem-summary').textContent=`Проблем: ${problems.length} · Дублей: ${r.length-problems.length} · Повторов после ремонта: ${problems.filter(x=>x.recurrence_of).length}`;
+  $('#problem-summary').textContent=`Проблем: ${problems.length} · Дубли обращений: ${r.length-problems.length} · Повторов после ремонта: ${problems.filter(x=>x.recurrence_of).length}`;
 }
 function renderReports() {
   updateFilterCount();
@@ -141,7 +141,7 @@ function renderReports() {
   $('#map-point-count').textContent=`Точек: ${mapped.filter(r=>r.lat!==null).length}`;
   $('#visible-count').textContent=reports.length; $('#registry-count').textContent=reports.length;
   if(state.loading) {$('#report-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; $('#registry-list').innerHTML='<div class="loading-state">Загружаем обращения…</div>'; return;}
-  if(state.failed) {$('#report-list').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» над сводкой.</p></div>'; $('#registry-list').innerHTML=$('#report-list').innerHTML; return;}
+  if(state.failed) {$('#report-list').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» вверху страницы.</p></div>'; $('#registry-list').innerHTML=$('#report-list').innerHTML; return;}
   const more=reports.length>listLimit?'<button class="text-button more-reports" data-action="more-reports">Показать ещё '+Math.min(30,reports.length-listLimit)+'</button>':'';
   if(state.view==='map') $('#report-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="report-row${state.selected===r.id?' selected':''}" data-report="${r.id}" aria-label="Открыть ${escapeHtml(r.reference)}: ${escapeHtml(r.category_label)}"><div class="report-meta"><span class="reference">${r.reference}</span>${priorityHtml(r)}</div><h3>${escapeHtml(r.category_label)}</h3><p class="report-excerpt">${escapeHtml(r.text)}</p><div class="report-location">${icon('pin')}<span>${escapeHtml(r.address || 'Место не указано')}${r.lat===null && r.address?' · без точки':''}</span></div><div class="report-bottom"><span class="status-label ${r.status}">${r.status_label}</span><span>${dateShort(r.created_at)}</span></div></button>`).join('')+more : emptyHtml();
   if(state.view==='registry') $('#registry-list').innerHTML = reports.length ? reports.slice(0,listLimit).map(r=>`<button class="registry-item" data-report="${r.id}" aria-label="Открыть ${r.reference}: ${escapeHtml(r.category_label)}"><span class="reference">${r.reference}</span><div><strong>${escapeHtml(r.category_label)}</strong><p>${escapeHtml(r.text)}</p></div><span class="registry-address">${escapeHtml(r.address || 'Место не указано')}<br>${dateShort(r.created_at)}</span>${priorityHtml(r)}<span class="status-label ${r.status}">${r.status_label}</span></button>`).join('')+more : emptyHtml();
@@ -175,7 +175,7 @@ async function loadReports() {
   state.loading=true; state.failed=false; state.reports=[];
   $('#global-error').hidden=true;
   ['#stat-total','#stat-high','#stat-progress','#stat-unlocated'].forEach(s=>$(s).textContent='…');
-  $('#problem-summary').textContent='Загружаем сведения о связях…';
+  $('#problem-summary').textContent='Считаем проблемы и повторы…';
   clearMarkers();renderReports();
   if(state.view==='analytics')$('#analytics-content').innerHTML='<div class="loading-state">Загружаем аналитику…</div>';
   try {
@@ -186,11 +186,11 @@ async function loadReports() {
   } catch(error) {
     if(request!==state.request)return;
     state.loading=false; state.failed=true; state.reports=[];
-    $('#problem-summary').textContent='Не удалось загрузить сведения о связях.';
+    $('#problem-summary').textContent='Не удалось посчитать проблемы и повторы.';
     $('#global-error-text').textContent=error.message; $('#global-error').hidden=false;
     ['#stat-total','#stat-high','#stat-progress','#stat-unlocated'].forEach(s=>$(s).textContent='…');
     clearMarkers();renderReports();
-    if(state.view==='analytics')$('#analytics-content').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» над сводкой.</p></div>';
+    if(state.view==='analytics')$('#analytics-content').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» вверху страницы.</p></div>';
   }
 }
 function switchDataset(dataset) {
@@ -202,7 +202,7 @@ function switchDataset(dataset) {
 }
 function updateDatasetDescription() {
   $('#dataset-description').textContent=state.dataset==='demo'
-    ? 'Вымышленные обращения для проверки. Не данные администрации.'
+    ? 'Здесь показаны учебные примеры. Все обращения придуманы.'
     : state.meta?.temporary_storage
       ? 'Добавленные обращения хранятся на сервере и доступны всем посетителям.'
       : 'Добавленные обращения хранятся на компьютере, где запущен сервер.';
@@ -276,7 +276,7 @@ async function openDetail(id, opener = document.activeElement, discard = false) 
   try {
     const data=await api(`/api/similar/${id}`);
     if(state.selected!==id)return;
-    $('#similar-section').innerHTML=`<summary>Похожие обращения рядом (${data.matches.length})</summary>${data.matches.length?`<p>Та же категория, в пределах 120 м, за 7 дней. Проверьте, относятся ли обращения к одной проблеме.</p><div>${data.matches.map(m=>{const match=state.reports.find(x=>x.id===m.id);return `<p><button class="text-button" data-report="${m.id}">${m.reference} · ${m.distance_m} м</button><br>${escapeHtml(match?.address)}<br>${escapeHtml(match?.text)}</p>`;}).join('')}</div>`:`<p>${r.lat===null?'Для поиска нужны координаты.':'Совпадений по категории, месту и времени не найдено.'}</p>`}`;
+    $('#similar-section').innerHTML=`<summary>Похожие обращения рядом (${data.matches.length})</summary>${data.matches.length?`<p>Здесь собраны обращения на ту же тему за семь дней. До каждой точки не больше 120 метров. Проверьте, относятся ли обращения к одной проблеме.</p><div>${data.matches.map(m=>{const match=state.reports.find(x=>x.id===m.id);return `<p><button class="text-button" data-report="${m.id}">${m.reference} · ${m.distance_m} м</button><br>${escapeHtml(match?.address)}<br>${escapeHtml(match?.text)}</p>`;}).join('')}</div>`:`<p>${r.lat===null?'Для поиска нужны координаты.':'За эти семь дней рядом не было других обращений на ту же тему.'}</p>`}`;
   }catch{if(state.selected===id)$('#similar-section').innerHTML='<summary>Похожие обращения рядом</summary><p>Не удалось проверить совпадения.</p>';}
 }
 
@@ -325,12 +325,12 @@ function setLocation(lat,lon) {
 async function analyzeText() {
   const text=$('#new-text');if(!text.reportValidity())return;
   const revision=++analysisRevision,submittedText=text.value,category=$('#new-category').value;
-  const button=$('#analyze-button');busy(button,true,'Определяем категорию…');setError('#new-error','');
+  const button=$('#analyze-button');busy(button,true,'Подбираем тему…');setError('#new-error','');
   try {
     const result=await api('/api/analyze',{method:'POST',body:JSON.stringify({text:submittedText})});
     if(revision!==analysisRevision||!$('#new-dialog').open||text.value!==submittedText||$('#new-category').value!==category)return;
     $('#new-category').value=result.category;
-    $('#analysis-result').innerHTML=`<strong>${escapeHtml(result.suggestions?.length?result.suggestions.map(s=>s.label).join(' + '):result.category_label)} · ${escapeHtml(state.meta.priorities[result.priority])} приоритет</strong><p>${escapeHtml(result.reasons.join(' '))}</p><p>${result.suggestions?.length?'Найдено несколько тем. Можно разделить сообщение на обращения или выбрать одну категорию.':result.review_required?'Не удалось уверенно определить категорию. Выберите её из списка.':'Проверьте предложенную категорию.'}</p>`;
+    $('#analysis-result').innerHTML=`<strong>${escapeHtml(result.suggestions?.length?result.suggestions.map(s=>s.label).join(' + '):result.category_label)} · ${escapeHtml(state.meta.priorities[result.priority])} приоритет</strong><p>${escapeHtml(result.reasons.join(' '))}</p><p>${result.suggestions?.length?'В сообщении несколько проблем. Можно создать отдельное обращение для каждой или выбрать одну тему.':result.review_required?'Тема неясна. Выберите подходящую из списка.':'Проверьте, подходит ли тема.'}</p>`;
     $('#analysis-result').hidden=false;
     splitSuggestions(result);
   }catch(error){if(revision===analysisRevision&&$('#new-dialog').open)setError('#new-error',error.message);}finally{busy(button,false);}
@@ -364,14 +364,14 @@ async function importCsv(event) {
 }
 async function loadAnalytics() {
   if(state.loading){$('#analytics-content').innerHTML='<div class="loading-state">Загружаем аналитику…</div>';return;}
-  if(state.failed){$('#analytics-content').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» над сводкой.</p></div>';return;}
+  if(state.failed){$('#analytics-content').innerHTML='<div class="empty-state"><h3>Не удалось загрузить данные</h3><p>Нажмите «Повторить» вверху страницы.</p></div>';return;}
   const request=++state.analyticsRequest;$('#analytics-content').innerHTML='<div class="loading-state">Загружаем аналитику…</div>';
   try {
     const data=await api(`/api/analytics?dataset=${state.dataset}`);if(request!==state.analyticsRequest)return;
     const maxCategory=Math.max(1,...data.categories.map(c=>c.count)),maxDay=Math.max(1,...data.days.map(d=>d.count));
-    $('#analytics-content').innerHTML=`<section class="chart-panel"><h2>Обращения по категориям</h2><p class="panel-subtitle">${state.dataset==='demo'?'Учебные обращения':'Добавленные обращения'}, включая решённые.</p>${data.categories.map(c=>`<div class="bar-row"><span>${c.label}</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${c.count/maxCategory*100}%"></div></div><strong>${c.count}</strong></div>`).join('')}</section>
-      <section class="chart-panel"><h2>Поступление обращений</h2><p class="panel-subtitle">За последние 14 дней, по дате обращения.</p><div class="daily-chart" role="img" aria-label="${escapeHtml(data.days.map(d=>`${dateShort(d.date+'T12:00:00+09:00')}: ${d.count}`).join('; '))}">${data.days.map(d=>`<div class="day-column" title="${dateShort(d.date+'T12:00:00+09:00')}: ${d.count}"><span class="day-value">${d.count}</span><div class="day-bar" style="height:${Math.max(2,d.count/maxDay*135)}px"></div></div>`).join('')}</div><div class="chart-dates"><span>${dateShort(data.days[0].date+'T12:00:00+09:00')}</span><span>${dateShort(data.days.at(-1).date+'T12:00:00+09:00')}</span></div></section>
-      <section class="chart-panel forecast-panel"><div><h2>Прогноз числа обращений на неделю</h2><p class="panel-subtitle">${data.forecasts.length?'Среднее за последние четыре недели.':'Для расчёта нужна история за 28 дней и не менее 30 обращений.'}</p><p class="field-help">${escapeHtml(data.forecast_note)}</p></div><div>${data.forecasts.length?data.forecasts.map(f=>`<div class="forecast-row"><span>${f.label}</span><strong>${f.expected.toLocaleString('ru-RU')}</strong></div>`).join(''):`<div class="forecast-state"><strong>Недостаточно истории</strong><p>${state.reports.length?`В выбранном наборе ${state.reports.length} обращений. `:''}Загрузите все обращения за последние четыре недели.</p><button class="text-button" data-action="import">Загрузить историю</button></div>`}</div></section>`;
+    $('#analytics-content').innerHTML=`<section class="chart-panel"><h2>О чём пишут жители</h2><p class="panel-subtitle">${state.dataset==='demo'?'Учебные обращения':'Добавленные обращения'}, включая решённые.</p>${data.categories.map(c=>`<div class="bar-row"><span>${c.label}</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${c.count/maxCategory*100}%"></div></div><strong>${c.count}</strong></div>`).join('')}</section>
+      <section class="chart-panel"><h2>Сколько обращений поступило</h2><p class="panel-subtitle">Число обращений за каждый из последних 14 дней.</p><div class="daily-chart" role="img" aria-label="${escapeHtml(data.days.map(d=>`${dateShort(d.date+'T12:00:00+09:00')}: ${d.count}`).join('; '))}">${data.days.map(d=>`<div class="day-column" title="${dateShort(d.date+'T12:00:00+09:00')}: ${d.count}"><span class="day-value">${d.count}</span><div class="day-bar" style="height:${Math.max(2,d.count/maxDay*135)}px"></div></div>`).join('')}</div><div class="chart-dates"><span>${dateShort(data.days[0].date+'T12:00:00+09:00')}</span><span>${dateShort(data.days.at(-1).date+'T12:00:00+09:00')}</span></div></section>
+      <section class="chart-panel forecast-panel"><div><h2>Прогноз числа обращений на неделю</h2><p class="panel-subtitle">${data.forecasts.length?'Среднее за последние четыре недели.':'Для расчёта нужна история за 28 дней и не менее 30 обращений.'}</p><p class="field-help">${escapeHtml(data.forecast_note)}</p></div><div>${data.forecasts.length?data.forecasts.map(f=>`<div class="forecast-row"><span>${f.label}</span><strong>${f.expected.toLocaleString('ru-RU')}</strong></div>`).join(''):`<div class="forecast-state"><strong>Недостаточно истории</strong><p>${state.reports.length?`В выбранном наборе ${state.reports.length} обращений. `:''}Загрузите все обращения за последние четыре недели.</p><button class="text-button" data-action="import">Загрузить прошлые обращения</button></div>`}</div></section>`;
     renderProblemAnalytics(data);
   }catch(error){if(request!==state.analyticsRequest)return;$('#analytics-content').innerHTML=`<div class="empty-state"><h3>Не удалось рассчитать показатели</h3><p>${escapeHtml(error.message)}</p><button class="button secondary" data-action="retry-analytics">Повторить</button></div>`;}
 }
@@ -402,7 +402,7 @@ let searchTimer;
 $('#search').addEventListener('input',()=>{clearTimeout(searchTimer);listLimit=30;searchTimer=setTimeout(renderReports,120);});
 ['#category-filter','#priority-filter','#status-filter'].forEach(s=>$(s).addEventListener('input',()=>{listLimit=30;renderReports();}));
 $('#sort').addEventListener('change',()=>{state.sort=$('#sort').value;renderReports();});
-$('#map-mode').addEventListener('change',()=>{renderReports();showToast($('#map-mode').value==='problems'?'Одна точка на проблему. Место определяется по основной записи группы.':'На карте показаны отдельные обращения');});
+$('#map-mode').addEventListener('change',()=>{renderReports();showToast($('#map-mode').value==='problems'?'Если о проблеме написали несколько раз, на карте останется одна точка.':'На карте показаны отдельные обращения');});
 $('#reset-filters').addEventListener('click',()=>resetFilters());$('#fit-map').addEventListener('click',fitMap);
 $('#filter-toggle').addEventListener('click',()=>{
   const expanded=$('#filter-toggle').getAttribute('aria-expanded')!=='true';
@@ -432,7 +432,7 @@ $('#report-dialog').addEventListener('close',restoreDetailFocus);
 async function initialize() {
   if(window.CITY_CONFIG?.apiBase && !state.meta) $('#as-of').textContent='Подключаем сервер. После простоя это может занять около минуты.';
   try {
-    if(!state.meta){state.meta=await api('/api/meta');$('#category-filter').innerHTML='<option value="">Все категории</option>'+categoryOptions();$('#new-category').innerHTML=categoryOptions('',true);}
+    if(!state.meta){state.meta=await api('/api/meta');$('#category-filter').innerHTML='<option value="">Все темы</option>'+categoryOptions();$('#new-category').innerHTML=categoryOptions('',true);}
     $('#new-open').disabled=false;$('#import-open').disabled=false;
     if(state.meta.temporary_storage){$('#hosting-notice').hidden=false;$('#storage-note').textContent='Временное хранение на сервере';}
     $$('.owner-code-note').forEach(note=>{note.hidden=!state.meta.temporary_storage;});

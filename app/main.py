@@ -396,7 +396,7 @@ def link_report(report_id: int, payload: RelationInput):
             if not target["repair_confirmed"] or not target["resolved_at"] or target["status"] != "resolved":
                 raise HTTPException(400, "Сначала подтвердите ремонт предыдущей проблемы и опишите результат проверки.")
             if datetime.fromisoformat(source["created_at"]) <= datetime.fromisoformat(target["resolved_at"]):
-                raise HTTPException(400, "Повторное обращение должно поступить после зафиксированного ремонта.")
+                raise HTTPException(400, "Новое обращение должно быть датировано позже ремонта.")
             db.execute("UPDATE reports SET recurrence_of=? WHERE id=?", (target["id"], report_id))
         audit_changes(db, before, "Связь: дубль" if payload.kind == "duplicate" else "Связь: повтор после ремонта")
     return {"linked": True}
@@ -455,7 +455,7 @@ async def upload_photo(report_id: int, request: Request, phase: Literal["before"
             output = io.BytesIO()
             normalized.save(output, format="JPEG", quality=88)
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
-        raise HTTPException(400, "Нужен корректный JPEG, PNG или WebP, до 20 мегапикселей")
+        raise HTTPException(400, "Выберите фотографию в формате JPEG, PNG или WebP. Размер изображения должен быть не больше 20 мегапикселей.")
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM reports WHERE id=?", (report_id,)).fetchone():
@@ -530,7 +530,7 @@ def import_reports(payload: ImportInput):
     except csv.Error as exc:
         raise HTTPException(400, f"Ошибка CSV около строки {max(1, reader.line_num)}: проверьте кавычки и длину полей. Ничего не загружено.") from exc
     if not parsed:
-        raise HTTPException(400, "В файле нет обращений")
+        raise HTTPException(400, "В файле нет обращений. Добавьте хотя бы одну строку с текстом под заголовком text.")
     with connect() as db:
         for report in parsed:
             insert_report(db, report)
