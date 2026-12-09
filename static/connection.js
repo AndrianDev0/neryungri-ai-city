@@ -1,8 +1,11 @@
 'use strict';
 
-window.cityApiUrl = path => `${(window.CITY_CONFIG?.apiBase || '').replace(/\/$/, '')}${path}`;
+window.cityApiUrl = path => window.CITY_CONFIG?.mode === 'local'
+  ? window.CityLocalReports.url(path)
+  : `${(window.CITY_CONFIG?.apiBase || '').replace(/\/$/, '')}${path}`;
 
 window.cityOpenHostedApp = () => {
+  if (window.CITY_CONFIG?.mode === 'local') return false;
   const base = window.CITY_CONFIG?.apiBase;
   if (!base) return false;
   const destination = new URL(base);
@@ -12,6 +15,7 @@ window.cityOpenHostedApp = () => {
 };
 
 window.cityFetch = async (path, options = {}) => {
+  if (window.CITY_CONFIG?.mode === 'local') return window.cityLocalFetch(path, options);
   const request = async headers => {
     const controller=new AbortController();
     const abort=()=>controller.abort();

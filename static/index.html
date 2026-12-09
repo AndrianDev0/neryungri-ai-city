@@ -75,7 +75,7 @@
       <div class="report-panel"><div class="panel-heading"><h2>Обращения <span id="visible-count"></span></h2><label class="sr-only" for="sort">Сортировка</label><select id="sort"><option value="priority">По приоритету</option><option value="date">Сначала новые</option></select></div><div id="report-list" class="report-list" aria-live="polite"><div class="loading-state">Загружаем обращения…</div></div></div>
       <div class="mobile-jumps"><button type="button" class="jump-link" data-jump="search">↑ К поиску</button></div>
     </section>
-    <section id="registry-view" class="view" hidden aria-label="Список обращений"><div class="section-heading"><h2>Все обращения <span id="registry-count"></span></h2><a class="button secondary" id="export-link" href="/api/export.csv?dataset=demo" download><span data-icon="download"></span>Скачать CSV</a></div><div id="registry-list" class="registry-list"></div></section>
+    <section id="registry-view" class="view" hidden aria-label="Список обращений"><div class="section-heading"><h2>Все обращения <span id="registry-count"></span></h2><a class="button secondary" id="export-link" href="/api/export.csv?dataset=demo" download="neryungri-reports.csv"><span data-icon="download"></span>Скачать CSV</a></div><div id="registry-list" class="registry-list"></div></section>
     <section id="analytics-view" class="view" hidden aria-label="Статистика обращений"><div id="analytics-content" class="analytics-grid"></div></section>
     <footer class="workspace-footer"><span>Сайт предлагает тему по тексту. Срочность уточняет специалист.</span><button class="text-button footer-method" data-action="method">Как работает сайт</button><span id="storage-note">Локальное хранение</span></footer>
   </main>
@@ -94,6 +94,7 @@
     <p class="field-help">Нажмите на карту или введите координаты. Если место неизвестно, сохраните обращение без точки.</p>
     <div class="pick-map-shell"><div id="pick-map" role="region" aria-label="Выбор места обращения на карте"></div><div class="map-zoom" id="pick-zoom" hidden><button type="button" data-zoom="1" data-map="pick" aria-label="Увеличить карту выбора места">+</button><button type="button" data-zoom="-1" data-map="pick" aria-label="Уменьшить карту выбора места">−</button></div><div id="pick-notice" class="pick-notice" role="status">Загружаем Яндекс Карты…</div></div>
     <div class="form-columns coordinate-fields"><div><label for="new-lat">Широта</label><input id="new-lat" type="number" step="any" min="56.50" max="56.80" placeholder="56.6620"></div><div><label for="new-lon">Долгота</label><input id="new-lon" type="number" step="any" min="124.45" max="124.95" placeholder="124.7150"></div></div>
+    <p class="field-help" id="new-storage-note" hidden>Обращение сохранится в этом браузере. В городские службы оно не отправится.</p>
     <p class="field-help owner-code-note" hidden>Для сохранения нужен код владельца.</p>
     </div>
     <footer class="new-form-footer"><div id="new-error" class="form-error" role="alert" hidden></div><div class="dialog-actions"><button type="button" class="button secondary" data-close="new-dialog">Отмена</button><button class="button primary" id="save-report" type="submit">Сохранить обращение</button></div></footer>
@@ -103,7 +104,7 @@
   <div class="dialog-top"><div><div class="eyebrow">Добавленные обращения</div><h2 id="import-title">Загрузить обращения</h2></div><button class="icon-button" data-close="import-dialog" aria-label="Закрыть импорт"><span data-icon="close"></span></button></div>
   <p class="dialog-description">Скачайте шаблон таблицы. В столбце <code>text</code> напишите по одному обращению на строку. Не указывайте имена и телефоны.</p>
   <p class="field-help">Можно добавить столбцы address, lat, lon, category и created_at. Все строки проверяются перед сохранением.</p>
-  <a class="text-button template-link" href="/api/template.csv" download>Скачать шаблон CSV</a>
+  <a class="text-button template-link" href="/api/template.csv" download="neryungri-template.csv">Скачать шаблон CSV</a>
   <form id="import-form"><label class="file-drop" for="csv-file"><span data-icon="upload"></span><strong>Выбрать CSV-файл</strong><span id="file-name">CSV в UTF-8, до 2 МБ и 500 обращений</span><input id="csv-file" type="file" accept=".csv,text/csv" required></label>
     <p class="field-help">Загружайте каждый файл один раз. При повторной загрузке обращения добавятся ещё раз.</p><p class="field-help owner-code-note" hidden>Для загрузки нужен код владельца.</p>
     <div id="import-error" class="form-error" role="alert" hidden></div><div class="dialog-actions"><button class="button secondary" type="button" data-close="import-dialog">Отмена</button><button class="button primary" type="submit" id="import-submit">Загрузить обращения</button></div>

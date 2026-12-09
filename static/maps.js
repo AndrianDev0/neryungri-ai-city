@@ -8,9 +8,9 @@ window.CityMaps = (() => {
   async function load() {
     let response;
     try {
-      response = await fetch(cityApiUrl('/api/map-config'), {cache:'no-store', signal:AbortSignal.timeout(10000)});
+      response = await cityFetch('/api/map-config', {cache:'no-store'});
     } catch {
-      throw new Error('Не удалось загрузить настройки карты с сервера. Попробуйте ещё раз.');
+      throw new Error('Не удалось загрузить настройки карты. Попробуйте ещё раз.');
     }
     const config = await response.json();
     if (!response.ok) throw new Error(config.detail || unavailable);

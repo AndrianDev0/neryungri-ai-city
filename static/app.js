@@ -31,11 +31,13 @@ function deferMap() {
 }
 const center = [124.715, 56.662];
 const titles = {map:'Карта обращений', registry:'Список обращений', analytics:'Статистика обращений'};
+const browserStorage = window.CITY_CONFIG?.mode === 'local';
 
 async function api(path, options = {}) {
   let response;
   try { response = await cityFetch(path, options); }
-  catch {
+  catch (cause) {
+    if(browserStorage) throw new Error(cause?.message || 'Не удалось прочитать данные сайта в этом браузере.');
     const editing=options.method && !['GET','HEAD'].includes(options.method.toUpperCase());
     const error = new Error(editing && path!=='/api/analyze'
       ? 'Сервер не подтвердил сохранение. Проверьте список обращений перед повторной отправкой.'
@@ -97,7 +99,7 @@ function options(values, selected) {return Object.entries(values).map(([key,labe
 
 function mapError(target, error, picker=false) {
   const missing=error.code==='missing-key';
-  const hosted=state.meta?.temporary_storage || window.CITY_CONFIG?.apiBase;
+  const hosted=browserStorage || state.meta?.temporary_storage || window.CITY_CONFIG?.apiBase;
   const message=missing&&hosted?'Карта ещё не настроена владельцем сайта.':error.message;
   $(target).innerHTML=`<strong>${missing?'Яндекс Карты пока не подключены':'Не удалось загрузить Яндекс Карты'}</strong><p>${escapeHtml(message)}</p>${picker?'<p>Введите координаты ниже или сохраните обращение без точки.</p>':!state.loading&&!state.failed?'<p>Пока можно открыть обращение из списка.</p>':''}<div class="map-notice-actions">${hosted?'':'<button type="button" class="button small secondary" data-action="map-help">Настройка карты</button>'}${picker?'':'<button type="button" class="text-button" data-action="retry-map">Обновить страницу</button>'}</div>`;
   $(target).hidden=false;
@@ -195,6 +197,7 @@ async function loadReports() {
     const data=await api(`/api/reports?dataset=${state.dataset}`);
     if(request!==state.request)return;
     state.reports=data.reports; state.loading=false; renderSummary(); renderReports();
+    if(browserStorage) $('#export-link').href=cityApiUrl(`/api/export.csv?dataset=${state.dataset}`);
     if(state.view==='analytics')loadAnalytics();
   } catch(error) {
     if(request!==state.request)return;
@@ -210,12 +213,14 @@ function switchDataset(dataset) {
   state.dataset=dataset;state.selected=null;state.analyticsRequest++;
   $$('[data-dataset]').forEach(b=>{b.classList.toggle('selected',b.dataset.dataset===dataset);b.setAttribute('aria-pressed',String(b.dataset.dataset===dataset));});
   updateDatasetDescription();
-  $('#export-link').href=cityApiUrl(`/api/export.csv?dataset=${dataset}`);
+  if(!browserStorage) $('#export-link').href=cityApiUrl(`/api/export.csv?dataset=${dataset}`);
   resetFilters(false);loadReports();
 }
 function updateDatasetDescription() {
   $('#dataset-description').textContent=state.dataset==='demo'
     ? 'Здесь показаны учебные примеры. Все обращения придуманы.'
+    : browserStorage
+      ? 'Ваши обращения видны только в этом браузере. При очистке данных сайта они исчезнут.'
     : state.meta?.temporary_storage
       ? 'Добавленные обращения хранятся на сервере и доступны всем посетителям.'
       : 'Добавленные обращения хранятся на компьютере, где запущен сервер.';
@@ -295,7 +300,7 @@ async function openDetail(id, opener = document.activeElement, discard = false) 
 }
 
 async function openNew() {
-  if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}
+  if(!state.meta){showToast('Дождитесь загрузки обращений');return;}
   if($('#new-dialog').dataset.saving)return;
   analysisRevision++;
   $('#new-form').reset();$('#save-report').textContent='Сохранить обращение';$('#analysis-result').innerHTML='';$('#analysis-result').hidden=true;setError('#new-error','');$('#new-dialog').showModal();
@@ -390,7 +395,7 @@ async function loadAnalytics() {
   }catch(error){if(request!==state.analyticsRequest)return;$('#analytics-content').innerHTML=`<div class="empty-state"><h3>Не удалось рассчитать показатели</h3><p>${escapeHtml(error.message)}</p><button class="button secondary" data-action="retry-analytics">Повторить</button></div>`;}
 }
 
-function openImport(){ if(!state.meta){showToast('Сначала дождитесь подключения к серверу');return;}if($('#import-dialog').dataset.saving)return;$('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
+function openImport(){ if(!state.meta){showToast('Дождитесь загрузки обращений');return;}if($('#import-dialog').dataset.saving)return;$('#import-form').reset();$('#file-name').textContent='CSV в UTF-8, до 2 МБ и 500 обращений';setError('#import-error','');$('#import-dialog').showModal(); }
 document.addEventListener('click',event=>{
   const remove=event.target.closest('[data-remove-filter]');
   if(remove){
@@ -458,12 +463,15 @@ $('#import-form').addEventListener('submit',importCsv);$('#retry').addEventListe
 $('#report-dialog').addEventListener('close',restoreDetailFocus);
 
 async function initialize() {
-  if(window.CITY_CONFIG?.apiBase && !state.meta) $('#as-of').textContent='Подключаем сервер. После простоя это может занять около минуты.';
+  if(!browserStorage && window.CITY_CONFIG?.apiBase && !state.meta) $('#as-of').textContent='Подключаем сервер. После простоя это может занять около минуты.';
   try {
     if(!state.meta){state.meta=await api('/api/meta');$('#category-filter').innerHTML='<option value="">Все темы</option>'+categoryOptions();$('#new-category').innerHTML=categoryOptions('',true);}
     $('#new-open').disabled=false;$('#import-open').disabled=false;
-    if(state.meta.temporary_storage){$('#hosting-notice').hidden=false;$('#storage-note').textContent='Временное хранение на сервере';}
-    $$('.owner-code-note').forEach(note=>{note.hidden=!state.meta.temporary_storage;});
+    if(browserStorage){
+      $('#storage-note').textContent='Данные хранятся в этом браузере';
+      $('#new-storage-note').hidden=false;
+    }else if(state.meta.temporary_storage){$('#hosting-notice').hidden=false;$('#storage-note').textContent='Временное хранение на сервере';}
+    $$('.owner-code-note').forEach(note=>{note.hidden=browserStorage||!state.meta.temporary_storage;});
     updateDatasetDescription();
     if(!cityMap)initMap();await loadReports();
   }catch(error){
@@ -471,5 +479,11 @@ async function initialize() {
     $('#global-error-text').textContent=error.message;$('#global-error').hidden=false;state.loading=false;state.failed=true;renderReports();
   }
 }
-$$('a[href^="/api/"]').forEach(link => {link.href=cityApiUrl(link.getAttribute('href'));});
+$$('a[href^="/api/"]').forEach(link => {
+  if(browserStorage && link.id==='export-link'){
+    link.removeAttribute('href');
+    return;
+  }
+  link.href=cityApiUrl(link.getAttribute('href'));
+});
 initialize();
