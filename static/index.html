@@ -64,8 +64,8 @@
       <div class="mobile-jumps"><button type="button" class="jump-link" data-jump="reports">К списку обращений ↓</button></div>
       <div class="map-panel">
         <div class="map-toolbar"><div class="map-selector"><label class="sr-only" for="map-mode">На карте</label><select id="map-mode"><option value="reports">Обращения</option><option value="problems">Без дублей</option></select><span id="map-point-count" role="status"></span></div><div class="map-toolbar-actions">
-          <button type="button" class="button small secondary" id="zoom-lock" role="switch" aria-checked="true" aria-describedby="zoom-lock-help" title="Блокировка включена. Колёсико и жесты не меняют масштаб. Кнопки + и − работают." disabled><span>Блокировка масштаба</span><span class="zoom-switch-track" aria-hidden="true"><span class="zoom-switch-thumb"></span></span></button>
-          <span id="zoom-lock-help" class="sr-only">Запрещает случайное приближение колёсиком, двойным щелчком и жестами. Кнопки + и − работают всегда.</span>
+          <button type="button" class="button small secondary" id="zoom-lock" role="switch" aria-checked="true" aria-describedby="zoom-lock-help" aria-label="Блокировка масштаба" title="Снять блокировку масштаба" disabled><span>Блокировка масштаба</span><span class="zoom-switch-track" aria-hidden="true"><span class="zoom-switch-thumb"></span></span></button>
+          <span id="zoom-lock-help" class="sr-only">При включённой блокировке карту можно перемещать. Чтобы изменить масштаб или показать все точки, выключите блокировку.</span>
           <button class="button small secondary" id="fit-map" title="Показать все точки" disabled><span data-icon="locate"></span>Все точки</button></div></div>
         <div class="city-map-shell"><div id="city-map" role="region" aria-label="Интерактивная карта Нерюнгри"></div>
         <div class="map-zoom" id="city-zoom" hidden><button type="button" data-zoom="1" data-map="city" aria-label="Увеличить карту">+</button><button type="button" data-zoom="-1" data-map="city" aria-label="Уменьшить карту">−</button></div>

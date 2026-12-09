@@ -45,17 +45,27 @@ window.CityMaps = (() => {
         center:[center[1],center[0]], zoom:14, controls:[],
         behaviors:picker ? ['drag','multiTouch','dblClickZoom'] : ['drag'],
       }, {minZoom:9,maxZoom:19,autoFitToViewport:'always',mapAutoFocus:false});
+      let zoomLocked = false;
+      function setZoomLocked(locked) {
+        zoomLocked = locked;
+        const gestures = ['scrollZoom', 'multiTouch', 'dblClickZoom'];
+        if (locked) map.behaviors.disable(gestures);
+        else map.behaviors.enable(gestures);
+        const zoom = map.getZoom();
+        map.options.set({minZoom: locked ? zoom : 9, maxZoom: locked ? zoom : 19});
+      }
       return {
         get zoom(){return map.getZoom();},
-        setZoomLocked(locked) {
-          const gestures=['scrollZoom','multiTouch','dblClickZoom'];
-          if(locked)map.behaviors.disable(gestures);
-          else map.behaviors.enable(gestures);
-        },
+        get zoomLocked(){return zoomLocked;},
+        setZoomLocked,
         addChild(entity){map.geoObjects.add(entity);},
         removeChild(entity){map.geoObjects.remove(entity);},
         onClick(callback){map.events.add('click',event=>{const [lat,lon]=event.get('coords');callback(lat,lon);});},
         setLocation({center,zoom,bounds,duration=0}) {
+          if (zoomLocked) {
+            if (center) map.setCenter([center[1], center[0]], map.getZoom(), {duration});
+            return;
+          }
           if(bounds) {
             const [[west,north],[east,south]]=bounds;
             map.setBounds([[south,west],[north,east]],{checkZoomRange:true,duration});

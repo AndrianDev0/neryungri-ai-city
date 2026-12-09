@@ -108,6 +108,7 @@ input[type=date]{min-width:0}button,a,input,select,textarea{-webkit-tap-highligh
 .marker-disc{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px #0003;background:#0066cc;color:white;font-size:12px;font-weight:650}
 .marker-disc.high{background:#b52d32}.marker-disc.medium{background:#8d5a0b}.marker-disc.resolved{background:#4d665a}.marker-disc.selected{outline:3px solid #202124;outline-offset:2px}.map-marker:focus-visible{outline-color:#0066cc}
 .map-zoom{position:absolute;left:14px;top:14px;z-index:450;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c1c2c6;border-radius:12px;box-shadow:0 2px 8px #00000012}
+#city-zoom button:disabled{background:var(--paper);color:var(--muted);opacity:.65;cursor:not-allowed}
 .map-zoom button{width:44px;height:44px;border:0;background:#fff;color:#202124;font-size:23px;font-weight:400;line-height:1}.map-zoom button+button{border-top:1px solid #dedee3}.map-zoom button:hover{background:#efeff2}.map-zoom button:focus-visible{outline-offset:-3px}
 .map-notice{position:absolute;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;background:var(--surface);text-align:center}
 .map-notice strong{font-size:18px}.map-notice p{max-width:360px;font-size:14px;color:var(--muted)}.map-notice-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:6px}

@@ -118,7 +118,8 @@ async function initMap(explicit=false) {
     await CityMaps.ready();
     if(state.view!=='map')return;
     cityMap=CityMaps.create($('#city-map'),center);
-    $('#map-notice').hidden=true;$('#city-zoom').hidden=false;$('#map-legend').hidden=false;$('#fit-map').disabled=false;
+    $('#map-notice').hidden=true;$('#city-zoom').hidden=false;$('#map-legend').hidden=false;
+    updateZoomLock(true);
     $('#zoom-lock').disabled=false;
     renderReports();
   } catch(error) {mapError('#map-notice',error);}
@@ -443,13 +444,21 @@ $('#filter-toggle').addEventListener('click',()=>{
   $('#filters').classList.toggle('expanded',expanded);
 });
 $$('dialog').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(dialog.dataset.saving)event.preventDefault();}));
-$('#zoom-lock').addEventListener('click',()=>{
-  if(!cityMap)return;
-  const button=$('#zoom-lock'),locked=button.getAttribute('aria-checked')!=='true';
+function updateZoomLock(locked) {
   cityMap.setZoomLocked(locked);
-  button.setAttribute('aria-checked',String(locked));
-  button.title=locked?'Блокировка включена. Колёсико и жесты не меняют масштаб. Кнопки + и − работают.':'Блокировка выключена. Колёсико и жесты меняют масштаб.';
-  showToast(locked?'Масштаб защищён от случайного изменения. Кнопки + и − работают.':'Изменение масштаба колёсиком и жестами включено');
+  const button = $('#zoom-lock');
+  button.setAttribute('aria-checked', String(locked));
+  button.title = locked ? 'Снять блокировку масштаба' : 'Зафиксировать текущий масштаб';
+  button.querySelector('span').textContent = locked ? 'Масштаб зафиксирован' : 'Масштаб свободный';
+  for (const control of $$('#city-zoom button, #fit-map')) {
+    control.disabled = locked;
+    control.title = locked ? 'Сначала снимите блокировку масштаба' : control.getAttribute('aria-label') || 'Показать все точки';
+  }
+}
+$('#zoom-lock').addEventListener('click', () => {
+  if (!cityMap) return;
+  updateZoomLock(!cityMap.zoomLocked);
+  showToast(cityMap.zoomLocked ? 'Масштаб зафиксирован' : 'Теперь карту можно приближать и отдалять');
 });
 $('#new-open').addEventListener('click',openNew);$('#import-open').addEventListener('click',openImport);
 $('#method-open').addEventListener('click',()=>$('#method-dialog').showModal());
